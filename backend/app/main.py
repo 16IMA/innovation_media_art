@@ -19,3 +19,10 @@ def health_check():
         "message": "IMA API está operativa"
     }
 
+@app.get("/about")
+def about():
+    return {
+        "project": "Innovation Media Art",
+        "description": "Plataforma digital de arte, cultura e innovación",
+        "version": "0.1.0"
+    }
