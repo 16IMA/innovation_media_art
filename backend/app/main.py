@@ -1,10 +1,17 @@
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 
 app = FastAPI(
     title="IMA API",
     description="API del proyecto Innovation Media Art",
     version="0.1.0",
 )
+
+
+new_id = max(
+    (article["id"] for article in articles),
+    default=0
+) + 1
 
 articles = [
     {
@@ -28,7 +35,30 @@ articles = [
 ]
 
 
+class Article(BaseModel):
+    id: int
+    title: str
+    author: str
+    published: bool
 
+
+class ArticleCreate(BaseModel):
+    title: str
+    author: str
+    published: bool
+
+
+class ArticleResponse(BaseModel):
+    id: int
+    title: str
+    author: str
+    published: bool
+
+
+class ArticleUpdate(BaseModel):
+    title: str | None = None
+    author: str | None = None
+    published: bool | None = None
 
 
 @app.get("/")
@@ -51,12 +81,12 @@ def about():
         "version": "0.1.0"
     }
 
-@app.get("/articles")
-def get_articles() -> list[dict]:
+@app.get("/articles", response_model=list[Article])
+def get_articles() -> list[Article]:
     return articles
 
-@app.get("/articles/{article_id}")
-def get_article(article_id: int) -> dict:
+@app.get("/articles/{article_id}", response_model=Article)
+def get_article(article_id: int) -> Article:
     for article in articles:
         if article["id"] == article_id:
             return article
@@ -65,3 +95,17 @@ def get_article(article_id: int) -> dict:
         status_code=404,
         detail="Article not found"
     )
+
+@app.post("/articles", response_model=ArticleResponse, status_code=201)
+def create_article(article: ArticleCreate) -> ArticleResponse:
+
+    new_article = {
+        "id": len(articles) + 1,
+        "title": article.title,
+        "author": article.author,
+        "published": article.published
+    }
+
+    articles.append(new_article)
+
+    return new_article    
