@@ -1,5 +1,5 @@
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 app = FastAPI(
     title="IMA API",
@@ -7,11 +7,6 @@ app = FastAPI(
     version="0.1.0",
 )
 
-
-new_id = max(
-    (article["id"] for article in articles),
-    default=0
-) + 1
 
 articles = [
     {
@@ -33,6 +28,12 @@ articles = [
         "published": False
     }
 ]
+
+def get_next_article_id() -> int:
+    return max(
+        (article["id"] for article in articles),
+        default=0
+    ) + 1
 
 
 class Article(BaseModel):
@@ -56,10 +57,9 @@ class ArticleResponse(BaseModel):
 
 
 class ArticleUpdate(BaseModel):
-    title: str | None = None
-    author: str | None = None
+    title: str | None = Field(default=None, min_length=1)
+    author: str | None = Field(default=None, min_length=1)
     published: bool | None = None
-
 
 @app.get("/")
 def root():
@@ -100,7 +100,7 @@ def get_article(article_id: int) -> Article:
 def create_article(article: ArticleCreate) -> ArticleResponse:
 
     new_article = {
-        "id": len(articles) + 1,
+        "id": get_next_article_id(),
         "title": article.title,
         "author": article.author,
         "published": article.published
@@ -109,3 +109,77 @@ def create_article(article: ArticleCreate) -> ArticleResponse:
     articles.append(new_article)
 
     return new_article    
+
+@app.delete("/articles/{article_id}")
+def delete_article(article_id: int):
+
+    for index, article in enumerate(articles):
+        if article["id"] == article_id:
+            articles.pop(index)
+            return {
+                "message": "Article deleted successfully"
+            }
+
+    raise HTTPException(
+        status_code=404,
+        detail="Article not found"
+    )
+
+@app.put("/articles/{article_id}", response_model=ArticleResponse)
+def update_article(article_id: int, article: ArticleCreate) -> ArticleResponse:
+
+    for index, existing_article in enumerate(articles):
+        if existing_article["id"] == article_id:
+
+            updated_article = {
+                "id": article_id,
+                "title": article.title,
+                "author": article.author,
+                "published": article.published
+            }
+
+            articles[index] = updated_article
+
+            return updated_article
+
+    raise HTTPException(
+        status_code=404,
+        detail="Article not found"
+    )
+
+@app.patch("/articles/{article_id}", response_model=ArticleResponse)
+def patch_article(article_id: int, article: ArticleUpdate) -> ArticleResponse:
+
+    for existing_article in articles:
+        if existing_article["id"] == article_id:
+
+            if "title" in article.model_fields_set:
+                if article.title is None:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Title cannot be null"
+                    )
+                existing_article["title"] = article.title
+
+            if "author" in article.model_fields_set:
+                if article.author is None:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Author cannot be null"
+                    )
+                existing_article["author"] = article.author
+
+            if "published" in article.model_fields_set:
+                if article.published is None:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Published cannot be null"
+                    )
+                existing_article["published"] = article.published
+
+            return existing_article
+
+    raise HTTPException(
+        status_code=404,
+        detail="Article not found"
+    )
